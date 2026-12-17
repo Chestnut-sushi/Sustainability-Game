@@ -11,13 +11,14 @@ namespace SustainabilityGame.Punteggio
     /// in green, one notch per point (12 on each side). Every change pops up its points ("+1", "-1")
     /// like a fighting-game combo counter: changes that follow each other quickly add up, then after
     /// a second the number fades and only the updated bar is left.
-    /// It is a screen-space overlay: it appears in the game window (desktop simulator, recordings),
-    /// not inside a VR headset.
+    /// With keyboard and mouse it is a screen-space overlay in the game window, toggled with K.
+    /// In VR (<see cref="SustainabilityGame.XR.ModalitaComandi"/>) it becomes a panel fixed in the view, up and to the
+    /// right, toggled with Y on the left controller; K does nothing there.
     /// </summary>
     [DisallowMultipleComponent]
     public class BarraPunteggio : MonoBehaviour
     {
-        [Tooltip("Visible when the game starts (K toggles it)")]
+        [Tooltip("Visible when the game starts (K, or Y on the left controller in VR, toggles it)")]
         public bool visibileAllAvvio = false;
         [Tooltip("Seconds the points stay on screen before fading")]
         public float durataNumero = 1f;
@@ -27,7 +28,18 @@ namespace SustainabilityGame.Punteggio
 
         const float Larghezza = 380f, Altezza = 22f;
 
+        [Header("In VR")]
+        [Tooltip("Distance of the panel from the eyes (m)")]
+        public float distanzaVR = 1.3f;
+        [Tooltip("Metres per canvas pixel")]
+        public float scalaVR = 0.001f;
+        [Tooltip("Canvas size in VR (pixels): the bar sits in its top-right corner")]
+        public Vector2 dimensioneVR = new Vector2(1100f, 620f);
+
         GameObject radice;
+        Canvas canvas;
+        CanvasScaler scaler;
+        InputAction tastoVR;
         RectTransform riempimento;
         Image immagineRiempimento;
         RectTransform numeroRect;
@@ -39,8 +51,47 @@ namespace SustainabilityGame.Punteggio
         float tempoNumero = -1f;    // seconds since the popup (re)appeared, -1 = hidden
 
         void Awake() { Costruisci(); radice.SetActive(visibileAllAvvio); }
-        void OnEnable() { GestorePunteggio.PuntiCambiati += SuPunti; }
-        void OnDisable() { GestorePunteggio.PuntiCambiati -= SuPunti; }
+        void OnEnable()
+        {
+            GestorePunteggio.PuntiCambiati += SuPunti;
+            SustainabilityGame.XR.ModalitaComandi.Cambiata += SuModalita;
+            tastoVR ??= new InputAction("Barra punteggio", InputActionType.Button, "<XRController>{LeftHand}/secondaryButton");
+            tastoVR.Enable();
+            SuModalita(SustainabilityGame.XR.ModalitaComandi.Corrente);
+        }
+
+        void OnDisable()
+        {
+            GestorePunteggio.PuntiCambiati -= SuPunti;
+            SustainabilityGame.XR.ModalitaComandi.Cambiata -= SuModalita;
+            tastoVR?.Disable();
+        }
+
+        void OnDestroy() { tastoVR?.Dispose(); }
+
+        /// <summary>Overlay in the game window with keyboard and mouse, panel in front of the eyes in VR.</summary>
+        void SuModalita(SustainabilityGame.XR.ModalitaComandi.Modalita m)
+        {
+            if (canvas == null) return;
+            var rt = (RectTransform)radice.transform;
+            var cam = Camera.main;
+            if (m == SustainabilityGame.XR.ModalitaComandi.Modalita.VR && cam != null)
+            {
+                canvas.renderMode = RenderMode.WorldSpace;
+                scaler.enabled = false;
+                rt.SetParent(cam.transform, false);
+                rt.sizeDelta = dimensioneVR;
+                rt.localScale = Vector3.one * scalaVR;
+                rt.localPosition = new Vector3(0f, 0f, distanzaVR);
+                rt.localRotation = Quaternion.identity;
+            }
+            else
+            {
+                rt.SetParent(transform, false);
+                canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                scaler.enabled = true;
+            }
+        }
 
         void SuPunti(int delta, string perche)
         {
@@ -57,7 +108,10 @@ namespace SustainabilityGame.Punteggio
         void Update()
         {
             var k = Keyboard.current;
-            if (k != null && k.kKey.wasPressedThisFrame)
+            bool cambia = SustainabilityGame.XR.ModalitaComandi.VR
+                ? tastoVR != null && tastoVR.WasPressedThisFrame()
+                : k != null && k.kKey.wasPressedThisFrame;
+            if (cambia)
             {
                 radice.SetActive(!radice.activeSelf);
                 valoreMostrato = GestorePunteggio.Punti;   // shown at once, not animated from the old value
@@ -101,10 +155,10 @@ namespace SustainabilityGame.Punteggio
         {
             radice = new GameObject("HUD_Punteggio", typeof(Canvas), typeof(CanvasScaler));
             radice.transform.SetParent(transform, false);
-            var canvas = radice.GetComponent<Canvas>();
+            canvas = radice.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = 500;
-            var scaler = radice.GetComponent<CanvasScaler>();
+            scaler = radice.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);
             scaler.matchWidthOrHeight = 0.5f;

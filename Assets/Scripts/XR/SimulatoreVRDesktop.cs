@@ -9,7 +9,8 @@ using UnityEngine.XR.Interaction.Toolkit.Inputs.Simulation;
 namespace SustainabilityGame.XR
 {
     /// <summary>
-    /// Plays the VR game with keyboard and mouse when no headset is connected.
+    /// Plays the VR game with keyboard and mouse (the keyboard-and-mouse mode of <see cref="ModalitaComandi"/>;
+    /// ù switches to the real headset, which switches this component off).
     /// It adds a simulated headset and two simulated Quest controllers to the Input System and drives
     /// them, so the XR rig, the interactors and every interaction work exactly as in VR.
     ///
@@ -25,6 +26,8 @@ namespace SustainabilityGame.XR
     ///   mouse wheel                bring the active hand closer / further
     ///   Ctrl + mouse               move the active hand instead of the head
     ///   P                          raise the right wrist in front of the face to look at the smartwatch (P again: lower it)
+    ///   K                          show / hide the score bar (BarraPunteggio)
+    ///   ù                          switch to the VR headset and controllers (ModalitaComandi)
     /// </summary>
     [DefaultExecutionOrder(-30000)]
     public class SimulatoreVRDesktop : MonoBehaviour
@@ -71,20 +74,22 @@ namespace SustainabilityGame.XR
             }
         }
 
-        void Start()
+        /// <summary>Adds the simulated devices and takes the mouse (on the first Update after being switched on
+        /// by <see cref="ModalitaComandi"/>). The view starts from where the head is looking now.</summary>
+        void Attiva()
         {
-            if (VisoreRealeCollegato())
-            {
-                Debug.Log("[VR] visore collegato: simulatore desktop disattivato");
-                enabled = false;
-                return;
-            }
             AggiungiDispositivi();
-            TrovaInteractor();
+            if (raggioSinistro == null && raggioDestro == null) TrovaInteractor();
+            var cam = Camera.main;
+            if (cam != null && cameraOffset != null)
+            {
+                var e = (Quaternion.Inverse(cameraOffset.rotation) * cam.transform.rotation).eulerAngles;
+                yaw = e.y;
+                pitch = Mathf.Clamp(Mathf.DeltaAngle(0f, e.x), -85f, 85f);
+            }
             Attivo = true;
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
-            Debug.Log("[VR] nessun visore: tastiera e mouse simulano visore e controller Quest");
         }
 
         void OnDisable()
@@ -92,16 +97,12 @@ namespace SustainabilityGame.XR
             Attivo = false;
             ManoSinistraAttiva = false;
             PolsoAlzato = false;
+            alzata = 0f;
             RimuoviDispositivi();
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
             if (raggioSinistro != null) raggioSinistro.gameObject.SetActive(true);
             if (raggioDestro != null) raggioDestro.gameObject.SetActive(true);
-        }
-
-        static bool VisoreRealeCollegato()
-        {
-            foreach (var d in InputSystem.devices)
-                if (d is XRHMD && !(d is XRSimulatedHMD)) return true;
-            return false;
         }
 
         void AggiungiDispositivi()
@@ -147,6 +148,7 @@ namespace SustainabilityGame.XR
 
         void Update()
         {
+            if (!aggiunti) Attiva();
             if (!aggiunti) return;
             var k = Keyboard.current;
             var m = Mouse.current;

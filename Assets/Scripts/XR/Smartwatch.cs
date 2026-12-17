@@ -10,7 +10,7 @@ namespace SustainabilityGame.XR
     ///    It is not part of the hand model, so it stays visible while the hand is hidden holding something.
     ///  - The screen shows the time, the date and a step counter; it lights up when it faces the player's eyes
     ///    and dims otherwise, like a real smartwatch.
-    ///  - With keyboard and mouse, P raises the wrist in front of the face (see SimulatoreVRDesktop).
+    ///  - With keyboard and mouse, P raises the wrist in front of the face (see SimulatoreVRDesktop); in VR the player raises their real wrist.
     ///  - While the player looks at it, a modal with the same content opens in front of them (ModaleSmartwatch).
     ///
     /// Model frame (built by Editor/CreaSmartwatch): +Y out of the back of the wrist, +Z towards the fingers,
