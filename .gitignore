@@ -1,0 +1,49 @@
+# Unity-generated folders (rebuilt automatically by Unity)
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+[Uu]ser[Ss]ettings/
+[Mm]emoryCaptures/
+[Rr]ecordings/
+
+# Local screen recordings
+Registrazioni/
+
+# IDE / generated project files
+.vs/
+.vscode/
+.idea/
+*.csproj
+*.sln
+*.slnx
+*.suo
+*.user
+*.userprefs
+*.pidb
+*.booproj
+
+# Build outputs
+*.apk
+*.aab
+*.unitypackage
+*.app
+
+# Crash and log files
+sysinfo.txt
+crashlytics-build.properties
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Blender backups
+*.blend1
+*.blend2
+
+# Claude Code local files
+.claude/
